@@ -1,0 +1,167 @@
+---
+import Layout from '../layouts/Layout.astro';
+import loadFirebaseConfig from "../firebase.js";
+loadFirebaseConfig().then(db => {
+  console.log("Firestore ready", db);
+  // You can now use Firestore here
+});
+---
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>
+      (function () {
+        const config = { DPDB_URL: null, ENABLE_QUADS: false };
+        window.WEBVR_CONFIG = config;
+        window.WebVRConfig = config;
+
+        const IS_IOS = /iP(ad|hone|od)/i.test(navigator.userAgent) ||
+          (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+        if (!IS_IOS) {
+          const script = document.createElement("script");
+          script.type = "module";
+          script.src = "/vendor/model-viewer.min.js";
+          script.defer = true;
+          script.addEventListener("load", () => {
+            document.dispatchEvent(new CustomEvent("model-viewer-ready"));
+          });
+          document.head.appendChild(script);
+        } else {
+          console.log("model-viewer disabled on iOS to preserve WebGL contexts");
+        }
+      })();
+    </script>
+    <script src="/vendor/aframe-1.4.0.min.js" defer></script>
+    <script src="/vendor/mindar-image-aframe-1.2.5.min.js" defer></script>
+    <script is:inline>
+      window.addEventListener("DOMContentLoaded", () => {
+        const scene = document.querySelector("a-scene");
+        if (!scene) return;
+
+        const status = document.getElementById("status");
+        const showContextError = (message) => {
+          if (!status) return;
+          status.innerHTML = `<div><strong>${message}</strong></div><div style="font-size:12px;margin-top:5px">Try reloading this page or closing other AR tabs</div>`;
+          status.style.background = "rgba(180,0,0,0.9)";
+        };
+
+        const attachCanvasGuards = () => {
+          const canvas = scene.canvas;
+          if (!canvas) return;
+          canvas.addEventListener("webglcontextlost", (evt) => {
+            evt.preventDefault();
+            showContextError("Camera rendering paused (WebGL context lost)");
+          }, false);
+        };
+
+        scene.addEventListener("render-target-loaded", attachCanvasGuards, { once: true });
+        scene.addEventListener("render-target-lost", () => {
+          showContextError("Camera rendering paused (WebGL context lost)");
+        });
+
+        scene.addEventListener("error", (evt) => {
+          if (evt.detail?.error) {
+            console.error("A-Frame scene error", evt.detail.error);
+            showContextError("A-Frame couldn't start the camera renderer");
+          }
+        });
+      });
+    </script>
+    <style>
+      /* small embedded styles for the AR view UI */
+      body { margin: 0; }
+      #status { position: fixed; top: 10px; left: 10px; right: 10px; background: rgba(0,0,0,0.9); color:#fff; padding:12px; border-radius:8px; z-index:1000; }
+      #tips { position: fixed; bottom: 10px; left: 10px; right: 10px; background: rgba(50,50,200,0.8); color:#fff; padding:10px; border-radius:8px; z-index:1000; font-size:13px; }
+      #preview { position: fixed; bottom: 80px; right: 10px; width: 96px; height: 96px; background: #fff; border: 3px solid yellow; border-radius:8px; z-index:1000; overflow:hidden; }
+      #preview img { width:100%; height:100%; object-fit:cover; }
+      #backBtn { position: fixed; top: 10px; right: 10px; background: rgba(102,126,234,0.95); color:#fff; border:none; padding:10px 14px; border-radius:8px; font-weight:700; z-index:1100; cursor:pointer; }
+    </style>
+  </head>
+  <body>
+  <button id="backBtn" onclick="window.location.href='/'">&larr; Back</button>
+
+    <div id="status">
+      <div><strong>Camera Active - Scanning...</strong></div>
+      <div style="font-size:12px; margin-top:5px">Mind AR loaded successfully</div>
+    </div>
+
+    <div id="tips">
+      <strong>Tips:</strong><br />
+      - Scan ANY of your marker images<br />
+      - Multiple markers are supported!<br />
+      - Keep 30-60cm distance<br />
+      - Use good lighting<br />
+      - Keep marker flat and steady
+    </div>
+
+    <!-- removed marker preview image per request -->
+
+  <!-- Bottom overlay: semi-transparent preview of selected model or canvas (draggable to place) -->
+  <div id="modelOverlay" style="position:fixed; left:12px; right:12px; bottom:12px; height:120px; display:flex; justify-content:center; align-items:center; pointer-events:auto; z-index:1200;">
+      <div id="overlayInner" style="width:160px; height:100px; background:rgba(255,255,255,0.06); border-radius:12px; display:flex; align-items:center; justify-content:center; backdrop-filter: blur(6px);">
+        <!-- Overlay scene container (small placeholder for 3D preview) -->
+        <div id="overlayScene" style="width:100%; height:100%; display:block;">
+          <div id="overlayModel" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; pointer-events:none;">
+            <div id="overlayLabel" style="color:#fff; font-weight:800; text-align:center; padding:6px;">No model</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AR scene (static, hard-coded targets) -->
+    <a-scene
+      mindar-image="imageTargetSrc: /mind-assets/combined.mind; filterMinCF: 0.1; filterBeta: 0.1;"
+      vr-mode-ui="enabled: false"
+      device-orientation-permission-ui="enabled: false"
+      renderer="antialias: false; precision: mediump; logarithmicDepthBuffer: false; physicallyCorrectLights: false; highRefreshRate: false;"
+    >
+      <a-assets>
+        <a-asset-item id="canvasModel" src="/mindar-canvas.gltf"></a-asset-item>
+      </a-assets>
+
+      <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+      <a-entity mindar-image-target="targetIndex: 0">
+        <a-gltf-model id="canvas3d-0" class="canvas3d" rotation="0 0 0" position="0 0 0" scale="0.5 0.5 0.5" src="#canvasModel" data-target="0"></a-gltf-model>
+        <a-light type="ambient" intensity="0.6"></a-light>
+        <a-light type="directional" position="1 1 1" intensity="0.8"></a-light>
+      </a-entity>
+
+      <a-entity mindar-image-target="targetIndex: 1">
+        <a-gltf-model id="canvas3d-1" class="canvas3d" rotation="0 0 0" position="0 0 0" scale="0.5 0.5 0.5" src="#canvasModel" data-target="1"></a-gltf-model>
+        <a-light type="ambient" intensity="0.6"></a-light>
+        <a-light type="directional" position="1 1 1" intensity="0.8"></a-light>
+      </a-entity>
+
+      <a-entity mindar-image-target="targetIndex: 2">
+        <a-gltf-model id="canvas3d-2" class="canvas3d" rotation="0 0 0" position="0 0 0" scale="0.5 0.5 0.5" src="#canvasModel" data-target="2"></a-gltf-model>
+        <a-light type="ambient" intensity="0.6"></a-light>
+        <a-light type="directional" position="1 1 1" intensity="0.8"></a-light>
+      </a-entity>
+
+      <a-entity mindar-image-target="targetIndex: 3">
+        <a-gltf-model id="canvas3d-3" class="canvas3d" rotation="0 0 0" position="0 0 0" scale="0.5 0.5 0.5" src="#canvasModel" data-target="3"></a-gltf-model>
+        <a-light type="ambient" intensity="0.6"></a-light>
+        <a-light type="directional" position="1 1 1" intensity="0.8"></a-light>
+      </a-entity>
+
+      <a-entity mindar-image-target="targetIndex: 4">
+        <a-gltf-model id="canvas3d-4" class="canvas3d" rotation="0 0 0" position="0 0 0" scale="0.5 0.5 0.5" src="#canvasModel" data-target="4"></a-gltf-model>
+        <a-light type="ambient" intensity="0.6"></a-light>
+        <a-light type="directional" position="1 1 1" intensity="0.8"></a-light>
+      </a-entity>
+    </a-scene>
+
+    <!-- small preview image to help user scan the marker (smaller) -->
+    <div id="preview">
+      <img src="/image-assets/markersPaper.jpg" alt="Scan this" />
+    </div>
+
+    <!-- Your AR logic lives in /public -->
+    <!-- Firebase client will dynamically import modular SDK inside /public/firebase-client.js -->
+    <script src="/firebase-client.js" defer></script>
+    <script src="/script.js" is:inline defer></script>
+  </body>
+</html>

@@ -1,0 +1,19 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+<Layout title="Choose a 3D Model">
+  <div class="container">
+  <h1 class="page-title">Available 3D models</h1>
+    <p class="subtitle">Choose a 3D model to place in AR — tap a card to select, tap the eye to preview.</p>
+
+  <!-- top pill toggle row removed per UX request; per-card toggles remain in each model card -->
+  <div id="modelList" class="models-grid" aria-live="polite"></div>
+
+    <div class="actions-row">
+      <div class="selected-summary" id="selectedSummary">No model selected</div>
+      <button id="goToArBtn" class="btn btn-primary large">View in AR →</button>
+    </div>
+  </div>
+
+  <script src="/models-page.js" defer></script>
+</Layout>

@@ -1,0 +1,65 @@
+---
+import Layout from '../layouts/Layout.astro';
+import loadFirebaseConfig from "../firebase.js";
+loadFirebaseConfig().then(db => {
+  console.log("Firestore ready", db);
+  // You can now use Firestore here
+});
+---
+<Layout title="Draw on Canvas">
+  <!-- A-Frame for the preview modal only -->
+  <script is:inline src="https://aframe.io/releases/1.4.0/aframe.min.js"></script>
+
+  <div class="container">
+    <h1>Draw Your Art</h1>
+    <p class="subtitle">Create something to display on the AR canvas</p>
+
+    <canvas id="drawingCanvas" width="450" height="300"></canvas>
+
+    <div class="color-picker">
+      <label>Choose Color:</label>
+      <div class="color-options">
+        <div class="color-btn active" style="background:#000000" data-color="#000000"></div>
+        <div class="color-btn" style="background:#ff0000" data-color="#FF0000"></div>
+        <div class="color-btn" style="background:#00ff00" data-color="#00FF00"></div>
+        <div class="color-btn" style="background:#0000ff" data-color="#0000FF"></div>
+        <div class="color-btn" style="background:#ffff00" data-color="#FFFF00"></div>
+        <div class="color-btn" style="background:#ff00ff" data-color="#FF00FF"></div>
+        <div class="color-btn" style="background:#00ffff" data-color="#00FFFF"></div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-secondary" id="clearBtn">Clear Canvas</button>
+      <button class="btn btn-preview" id="previewBtn">Preview 3D</button>
+      <button class="btn btn-primary" id="viewARBtn">View in AR &rarr;</button>
+    </div>
+
+    <div class="instruction">
+      TIP: Draw something creative, then click "Preview 3D" to see it on the
+      canvas, or "View in AR" for the full experience!
+    </div>
+  </div>
+
+  <!-- 3D Preview Modal -->
+  <div id="previewModal" class="modal">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closePreview()">&times;</button>
+      <a-scene id="preview3d" embedded>
+        <a-assets>
+          <a-asset-item id="previewCanvasModel" src="/mindar-canvas.gltf"></a-asset-item>
+        </a-assets>
+
+        <a-entity id="previewCanvas" gltf-model="#previewCanvasModel"
+                  position="0 0 -3" rotation="0 0 0" scale="1 1 1"></a-entity>
+
+        <a-light type="ambient" intensity="0.8"></a-light>
+        <a-light type="directional" position="2 2 2" intensity="1"></a-light>
+        <a-camera position="0 0 0" look-controls="enabled: true" wasd-controls="enabled: false"></a-camera>
+      </a-scene>
+    </div>
+  </div>
+
+  <!-- Your drawing logic lives in /public, so mark it inline -->
+  <script src="/draw-script.js" is:inline defer></script>
+</Layout>
